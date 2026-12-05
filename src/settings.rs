@@ -77,7 +77,7 @@ impl Settings {
         let mut settings = if settings_path.exists() {
             let file = File::open(settings_path)?;
             let reader = BufReader::new(file);
-            serde_yaml::from_reader(reader).context("could not parse kubie config")?
+            yaml_serde::from_reader(reader).context("could not parse kubie config")?
         } else {
             Settings::default()
         };
