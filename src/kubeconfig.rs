@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use anyhow::{anyhow, bail, Context as _, Result};
 use serde::{Deserialize, Serialize};
-use serde_yaml::{Mapping, Value};
 use wildmatch::WildMatch;
+use yaml_serde::{Mapping, Value};
 
 use crate::ioutil;
 use crate::settings::Settings;
@@ -78,7 +78,7 @@ impl KubeConfig {
         fs::set_permissions(path, Permissions::from_mode(0o600))?;
 
         let buffer = BufWriter::new(file);
-        serde_yaml::to_writer(buffer, self)?;
+        yaml_serde::to_writer(buffer, self)?;
         Ok(())
     }
 }
@@ -116,7 +116,11 @@ impl Installed {
             .collect()
     }
 
-    pub fn get_contexts_matching(&self, pattern: &str, allow_multiple_context_patterns: bool) -> Vec<&Sourced<NamedContext>> {
+    pub fn get_contexts_matching(
+        &self,
+        pattern: &str,
+        allow_multiple_context_patterns: bool,
+    ) -> Vec<&Sourced<NamedContext>> {
         let mut result = vec![];
 
         let patterns = if allow_multiple_context_patterns {
@@ -181,7 +185,14 @@ impl Installed {
         let str = mapping.get(key).unwrap().as_str().expect("value should be a string");
         let path = Path::new(str);
         if !path.is_absolute() {
-            mapping.insert(key.into(), parent.join(path).to_str().expect("path should be a valid unicode string").into());
+            mapping.insert(
+                key.into(),
+                parent
+                    .join(path)
+                    .to_str()
+                    .expect("path should be a valid unicode string")
+                    .into(),
+            );
         }
     }
 
@@ -198,7 +209,10 @@ impl Installed {
             .ok_or_else(|| anyhow!("Could not find context {}", context_name))?;
 
         context_src.item.context.namespace = namespace_name.map(Into::into);
-        let kubeconfig_dir = context_src.source.parent().expect("kubeconfig path should have a parent dir");
+        let kubeconfig_dir = context_src
+            .source
+            .parent()
+            .expect("kubeconfig path should have a parent dir");
 
         let cluster_src = self
             .find_cluster_by_name(&context_src.item.context.cluster, &context_src.source)

@@ -42,7 +42,7 @@ where
 {
     let file = File::open(path.as_ref())?;
     let reader = BufReader::new(file);
-    let obj = serde_yaml::from_reader(reader)?;
+    let obj = yaml_serde::from_reader(reader)?;
     Ok(obj)
 }
 
@@ -57,7 +57,7 @@ where
         .create(path.parent().expect("path has no parent"))?;
     let file = File::create(path)?;
     let writer = BufWriter::new(file);
-    serde_yaml::to_writer(writer, obj)?;
+    yaml_serde::to_writer(writer, obj)?;
     Ok(())
 }
 
