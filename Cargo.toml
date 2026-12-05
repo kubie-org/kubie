@@ -42,7 +42,7 @@ aws-lc-rs = { version = "1.17", default-features = false, features = [
 [dependencies.attohttpc]
 default-features = false
 features = ["compress", "json", "tls-rustls-native-roots"]
-version = "0.31.0"
+version = "0.32.0"
 optional = true
 
 [features]
