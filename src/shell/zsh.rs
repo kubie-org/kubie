@@ -101,7 +101,7 @@ setopt PROMPT_SUBST
 
 # This function fixes the prompt via a precmd hook.
 function __kubie_cmd_pre_cmd__() {{
-    local KUBIE_PROMPT=$'{}'
+    local KUBIE_PROMPT='$("$KUBIE_EXE" info prompt --shell zsh)'
 
     # If KUBIE_ZSH_USE_RPS1 is set, we use RPS1 instead of PS1.
     if [[ "$KUBIE_ZSH_USE_RPS1" == "1" ]] ; then
@@ -128,8 +128,7 @@ function __kubie_cmd_pre_cmd__() {{
 # In order to inject the kubie PS1 when promptinit is activated, we must
 # also add our own precmd hook which modifies PS1 after promptinit themes.
 add-zsh-hook precmd __kubie_cmd_pre_cmd__
-"#,
-                info.prompt
+"#
             )?;
         }
 

@@ -58,11 +58,10 @@ trap '__kubie_cmd_pre_exec__' DEBUG
         write!(
             temp_rc_file_buf,
             r#"
-KUBIE_PROMPT='{}'
+KUBIE_PROMPT='$("$KUBIE_EXE" info prompt --shell bash)'
 PS1="$KUBIE_PROMPT $PS1"
 unset KUBIE_PROMPT
-"#,
-            info.prompt,
+"#
         )?;
     }
 

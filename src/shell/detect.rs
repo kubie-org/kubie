@@ -3,7 +3,7 @@ use std::str;
 
 use anyhow::{anyhow, Context, Result};
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum ShellKind {
     Bash,
     Fish,

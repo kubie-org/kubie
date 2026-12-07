@@ -1,124 +1,63 @@
-use std::env;
-use std::fmt::{self, Display};
-
-use crate::settings::Settings;
 use crate::shell::ShellKind;
-
-struct Command {
-    content: String,
-    shell_kind: ShellKind,
-}
-
-impl Command {
-    fn new(content: impl Into<String>, shell_kind: ShellKind) -> Command {
-        Command {
-            content: content.into(),
-            shell_kind,
-        }
-    }
-}
-
-impl fmt::Display for Command {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self.shell_kind {
-            ShellKind::Fish => write!(f, "({})", self.content),
-            _ => write!(f, "$({})", self.content),
-        }
-    }
-}
-
-struct Color<D> {
-    color: u32,
-    content: D,
-    shell_kind: ShellKind,
-}
-
-impl<D> Color<D> {
-    fn new(color: u32, content: D, shell_kind: ShellKind) -> Color<D> {
-        Color {
-            color,
-            content,
-            shell_kind,
-        }
-    }
-}
-
-// FIXME: @Miuler Validate this implementation for nu shell
-impl<D> Color<D>
-where
-    D: Display,
-{
-    fn isolate<E>(&self, f: &mut fmt::Formatter, content: E) -> fmt::Result
-    where
-        E: Display,
-    {
-        match self.shell_kind {
-            ShellKind::Fish | ShellKind::Xonsh => write!(f, "{content}"),
-            ShellKind::Zsh => write!(f, "%{{{content}%}}"),
-            ShellKind::Bash => write!(f, "\\[{content}\\]"),
-            _ => write!(f, "{content}"),
-        }
-    }
-
-    fn start_color(&self, f: &mut fmt::Formatter, color: u32) -> fmt::Result {
-        match self.shell_kind {
-            ShellKind::Xonsh => self.isolate(f, format!("\\033[{color}m")),
-            _ => self.isolate(f, format!("\\e[{color}m")),
-        }
-    }
-
-    fn end_color(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self.shell_kind {
-            ShellKind::Xonsh => self.isolate(f, "\\033[0m"),
-            _ => self.isolate(f, "\\e[0m"),
-        }
-    }
-}
-
-impl<D> fmt::Display for Color<D>
-where
-    D: Display,
-{
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        self.start_color(f, self.color)?;
-        write!(f, "{}", self.content)?;
-        self.end_color(f)?;
-        Ok(())
-    }
-}
 
 const RED: u32 = 31;
 const GREEN: u32 = 32;
 const BLUE: u32 = 34;
 
-/// Generates a PS1 string that shows the current context, namespace and depth.
+/// Renders the prompt segment showing the context, namespace and, when given, the depth.
 ///
-/// Makes sure to protect the escape sequences so that the shell will not count the escape
-/// sequences in the length calculation of the prompt.
-pub fn generate_ps1(settings: &Settings, depth: u32, shell_kind: ShellKind) -> String {
-    let current_exe_path = env::current_exe().expect("Could not get own binary path");
-    let current_exe_path_str = current_exe_path.to_str().expect("Binary path is not unicode");
+/// Escape sequences are wrapped so that the shell does not count them in the prompt width.
+pub fn render(context: &str, namespace: &str, depth: Option<u32>, shell: ShellKind) -> String {
+    let mut parts = vec![color(shell, RED, context), color(shell, GREEN, namespace)];
+    if let Some(depth) = depth {
+        parts.push(color(shell, BLUE, &depth.to_string()));
+    }
+    format!("[{}]", parts.join("|"))
+}
 
-    let mut parts = vec![];
-    parts.push(
-        Color::new(
-            RED,
-            Command::new(format!("{current_exe_path_str} info ctx"), shell_kind),
-            shell_kind,
-        )
-        .to_string(),
-    );
-    parts.push(
-        Color::new(
-            GREEN,
-            Command::new(format!("{current_exe_path_str} info ns"), shell_kind),
-            shell_kind,
-        )
-        .to_string(),
-    );
-    if settings.prompt.show_depth && depth > 1 {
-        parts.push(Color::new(BLUE, depth, shell_kind).to_string());
+fn color(shell: ShellKind, color: u32, content: &str) -> String {
+    let start = format!("\x1b[{color}m");
+    let end = "\x1b[0m";
+    match shell {
+        // Readline markers; bash ignores \[ \] when they come from a command substitution.
+        ShellKind::Bash => format!("\x01{start}\x02{content}\x01{end}\x02"),
+        // zsh applies prompt expansion to the output, so a literal % has to be doubled.
+        ShellKind::Zsh => format!("%{{{start}%}}{}%{{{end}%}}", content.replace('%', "%%")),
+        ShellKind::Fish | ShellKind::Xonsh | ShellKind::Nu => format!("{start}{content}{end}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_render_bash() {
+        assert_eq!(
+            render("ctx", "ns", None, ShellKind::Bash),
+            "[\x01\x1b[31m\x02ctx\x01\x1b[0m\x02|\x01\x1b[32m\x02ns\x01\x1b[0m\x02]"
+        );
     }
 
-    format!("[{}]", parts.join("|"))
+    #[test]
+    fn test_render_zsh_escapes_percent() {
+        assert_eq!(
+            render("100%", "ns", None, ShellKind::Zsh),
+            "[%{\x1b[31m%}100%%%{\x1b[0m%}|%{\x1b[32m%}ns%{\x1b[0m%}]"
+        );
+    }
+
+    #[test]
+    fn test_render_fish_with_depth() {
+        assert_eq!(
+            render("ctx", "ns", Some(2), ShellKind::Fish),
+            "[\x1b[31mctx\x1b[0m|\x1b[32mns\x1b[0m|\x1b[34m2\x1b[0m]"
+        );
+    }
+
+    #[test]
+    fn test_render_keeps_shell_syntax_literal() {
+        let prompt = render("$(id) [a|b] \\w", "ns", None, ShellKind::Fish);
+        assert!(prompt.contains("$(id) [a|b] \\w"));
+    }
 }

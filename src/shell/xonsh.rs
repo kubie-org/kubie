@@ -40,24 +40,13 @@ def __kubie_cmd_pre_exec__(cmd):
         write!(
             temp_rc_file_buf,
             r#"
-$KUBIE_PROMPT='{}'
-import re
-
-# Fanciful prompt-command replacement as xonsh forces the use of PROMPT_FIELDS
-for match in re.finditer(r'\$\(([^)]*)\)', $KUBIE_PROMPT):
-    command = match.group(1)
-    name = command.split().pop()
-    $PROMPT_FIELDS[name] = evalx(f'lambda: $({{command}}).strip()')
-    $KUBIE_PROMPT = $KUBIE_PROMPT.replace(f'$({{command}})', '{{' + name + '}}')
+$PROMPT_FIELDS['kubie'] = lambda: $(@($KUBIE_EXE) info prompt --shell xonsh).strip()
 
 if $KUBIE_XONSH_USE_RIGHT_PROMPT == "1":
-    $RIGHT_PROMPT = $KUBIE_PROMPT + $RIGHT_PROMPT
+    $RIGHT_PROMPT = '{{kubie}}' + $RIGHT_PROMPT
 else:
-    $PROMPT = $KUBIE_PROMPT + $PROMPT
-
-del $KUBIE_PROMPT
-"#,
-            info.prompt,
+    $PROMPT = '{{kubie}}' + $PROMPT
+"#
         )?;
     }
 
