@@ -2,6 +2,7 @@ use clap::{CommandFactory, Parser};
 use clap_complete::{generate, Shell};
 
 use crate::settings::ContextHeaderBehavior;
+use crate::shell::ShellKind;
 
 #[derive(Debug, Parser)]
 #[clap(version)]
@@ -127,6 +128,12 @@ pub enum KubieInfoKind {
     /// Get the current depth of contexts.
     #[clap(name = "depth")]
     Depth,
+    /// Get the prompt segment kubie shows, formatted for the given shell.
+    #[clap(name = "prompt")]
+    Prompt {
+        #[clap(value_enum, long = "shell")]
+        shell: ShellKind,
+    },
 }
 
 #[derive(Debug, Parser)]

@@ -85,6 +85,7 @@ Selectable menus will be available when using `kubie ctx` and `kubie ns`.
 * `kubie info ctx` print name of current context
 * `kubie info ns` print name of current namespace
 * `kubie info depth` print depth of recursive contexts
+* `kubie info prompt --shell <shell>` print the prompt segment kubie shows, formatted for the given shell
 * `kubie update` will check the latest kubie version and update your local installation if needed
 
 ## Settings

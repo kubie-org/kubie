@@ -1,10 +1,12 @@
 use std::collections::HashMap;
+use std::env;
 use std::ffi::OsString;
 use std::process::Command;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 
-use self::detect::{detect, ShellKind};
+use self::detect::detect;
+pub use self::detect::ShellKind;
 use crate::kubeconfig::KubeConfig;
 use crate::session::Session;
 use crate::settings::Settings;
@@ -15,7 +17,7 @@ mod bash;
 mod detect;
 mod fish;
 mod nu;
-mod prompt;
+pub mod prompt;
 mod xonsh;
 mod zsh;
 
@@ -42,7 +44,6 @@ impl<'n> EnvVars<'n> {
 pub struct ShellSpawnInfo<'s, 'n> {
     settings: &'s Settings,
     env_vars: EnvVars<'n>,
-    prompt: String,
 }
 
 pub fn spawn_shell(settings: &Settings, config: KubeConfig, session: &Session) -> Result<()> {
@@ -73,6 +74,10 @@ pub fn spawn_shell(settings: &Settings, config: KubeConfig, session: &Session) -
     // will have it available at the beginninng of the .rc file
     env_vars.insert("KUBECONFIG", temp_config_file.path());
     env_vars.insert("KUBIE_ACTIVE", "1");
+    env_vars.insert(
+        "KUBIE_EXE",
+        env::current_exe().context("Could not get kubie's binary path")?,
+    );
     env_vars.insert("KUBIE_DEPTH", next_depth.to_string());
     env_vars.insert("KUBIE_KUBECONFIG", temp_config_file.path());
     env_vars.insert("KUBIE_SESSION", temp_session_file.path());
@@ -114,11 +119,7 @@ pub fn spawn_shell(settings: &Settings, config: KubeConfig, session: &Session) -
         }
     }
 
-    let info = ShellSpawnInfo {
-        settings,
-        env_vars,
-        prompt: prompt::generate_ps1(settings, next_depth, kind),
-    };
+    let info = ShellSpawnInfo { settings, env_vars };
 
     match kind {
         ShellKind::Bash => bash::spawn_shell(&info),

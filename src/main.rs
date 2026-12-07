@@ -43,7 +43,7 @@ fn main() -> Result<()> {
             cmd::namespace::namespace(&settings, namespace_name, recursive, unset)?;
         }
         Kubie::Info(info) => {
-            cmd::info::info(info)?;
+            cmd::info::info(&settings, info)?;
         }
         Kubie::Exec {
             context_name,
